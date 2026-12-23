@@ -212,7 +212,7 @@ document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i
 function safe(s){return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
 function norm(t){return t.toLowerCase().normalize('NFKD').replace(/[\u0640\u064b-\u065f]/g,'').replace(/[ة]/g,'ه').replace(/ى/g,'ي').replace(/[^a-z0-9ء-ي]/g,'')}
 const corpus=words.map((x,i)=>[x.t,x.a,x.e,x.m,...x.f.flat()].map(norm));
-let fav=new Set,only=false,chosen=0,shown=24,filtered=[],rate=1,active=-1,media=$('playerAudio'),run=0,anim,timer,device=false,small=matchMedia('(max-width:850px)');
+let fav=new Set,only=false,chosen=0,shown=24,filtered=[],rate=1,active=-1,media=$('playerAudio'),run=0,anim,timer,small=matchMedia('(max-width:850px)');
 try{fav=new Set(JSON.parse(localStorage.getItem('misma.v1')||'[]').filter(i=>words[i]))}catch{}
 function toast(s){clearTimeout(timer);$('alert').textContent=s;$('alert').hidden=false;timer=setTimeout(()=>$('alert').hidden=true,2750)}
 function setpin(el,id){el.classList.toggle('on',fav.has(id));el.setAttribute('aria-pressed',fav.has(id));el.setAttribute('aria-label',(fav.has(id)?'إزالة من المحفوظات ':'حفظ ')+words[id].t)}
@@ -263,109 +263,67 @@ function paint(){
  document.querySelectorAll('[data-row]').forEach(r=>{const yes=active===+r.dataset.row&&!$('modal').open;r.classList.toggle('sounding',yes);r.querySelector('.sound').innerHTML=icon(yes?'stop':'volume')});
  if($('quizplay'))$('quizplay').innerHTML=icon(active>=0?'stop':'volume');
 }
-let waiting,utter,preferred='uk';
+let waiting,preferred='gb';
 const voiceMenu=$('ukVoice');
-const britishVoices=()=>Array.from(window.speechSynthesis?.getVoices?.()||[])
- .filter(v=>/^en[-_]GB(?:$|[-_])/i.test(v.lang))
- .sort((a,b)=>rankUK(b)-rankUK(a));
-function rankUK(v){
- return 1000*Number(/london/i.test(v.name))+100*Number(/premium|natural|enhanced|neural|ممتاز|محسّن/i.test(v.name))+10*Number(/serena|daniel|oliver|kate|libby|sonia|ryan|google uk/i.test(v.name))+Number(!!v.localService)
-}
-const voiceKey=v=>'uk:'+v.voiceURI+'|'+v.name;
-try{const saved=localStorage.getItem('mismaa.uk.v1');if(saved?.startsWith('uk:')||saved==='f'||saved==='m')preferred=saved}catch{}
-function voiceOptions(){
- const uk=britishVoices();
- voiceMenu.replaceChildren(new Option('بريطاني تلقائي'+(uk.length?' · '+uk[0].name:''),'uk'));
- for(const v of uk)voiceMenu.add(new Option('بريطاني · '+v.name,voiceKey(v)));
- voiceMenu.add(new Option('أمريكي · نسائي (احتياطي)','f'));
- voiceMenu.add(new Option('أمريكي · رجالي (احتياطي)','m'));
- voiceMenu.value=uk.some(v=>voiceKey(v)===preferred)||['f','m'].includes(preferred)?preferred:'uk'
-}
-voiceOptions();
-window.speechSynthesis?.addEventListener?.('voiceschanged',voiceOptions);
+voiceMenu.replaceChildren(new Option('بريطاني · نسائي','gb'),new Option('أمريكي · نسائي','f'),new Option('أمريكي · رجالي','m'));
+try{const saved=localStorage.getItem('mismaa.audio.v2');if(['gb','f','m'].includes(saved))preferred=saved}catch{}
+voiceMenu.value=preferred;
 voiceMenu.onchange=()=>{
  preferred=voiceMenu.value;
- try{localStorage.setItem('mismaa.uk.v1',preferred)}catch{}
+ try{localStorage.setItem('mismaa.audio.v2',preferred)}catch{}
  listen(chosen)
 };
 function quiet(){
  clearTimeout(waiting);cancelAnimationFrame(anim);
  media.onended=media.onerror=media.onplaying=null;media.pause();
- if(utter)utter.onstart=utter.onend=utter.onerror=null;
- if(device)try{window.speechSynthesis.cancel()}catch{}
- utter=null;device=false;
+ media.removeAttribute('src');media.load();
 }
 function stop(){
  run++;quiet();active=-1;paint();$('wave').querySelectorAll('i').forEach(el=>el.classList.remove('lit'))
 }
 function listen(i){
  stop();active=i;paint();
- const british=preferred.startsWith('uk');
+ const british=preferred==='gb';
  if(!sounds&&!british){
    const pending=run;toast('جارٍ تحميل النطق…');
    preloadAudio().then(()=>{if(pending!==run)return;if(sounds)listen(i);else{stop();helpSound()}});
    return
  }
  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
- const uk=british?britishVoices():[];
- const chosenUK=uk.find(v=>voiceKey(v)===preferred)||uk[0];
- const order=british?[chosenUK,...uk.filter(v=>v!==chosenUK).slice(0,2)]:[preferred];
- function attempt(index){
-  const type=order[index];
+ const type=preferred;
   const id=++run,live=()=>id===run,bars=[...$('wave').children];
   const end=()=>{if(live())stop()};
   const fail=()=>{
    if(!live())return;
-   if(index+1<order.length){
-    run++;quiet();attempt(index+1);return
-   }
    end();
    if($('modal').open){
-    if(!$('soundError'))$('dialogBody').insertAdjacentHTML('afterbegin','<p id="soundError" role="alert">تعذّر تشغيل النطق. جرّب صوتًا بريطانيًا آخر من قائمة النطق في المعجم أو أضف صوت English (UK) إلى الجهاز.</p>');
+    if(!$('soundError'))$('dialogBody').insertAdjacentHTML('afterbegin','<p id="soundError" role="alert">تعذّر تشغيل النطق. تحقّق من الاتصال ثم اضغط زر السماعة لإعادة المحاولة.</p>');
    }else helpSound();
   };
   function started(){
    if(!live())return;
    clearTimeout(waiting);
-   if(index)toast('تم استخدام صوت بريطاني آخر')
-   const at=performance.now();
    function step(){
     if(!live())return;
-    let p=device?Math.min(.98,(performance.now()-at)*rate/Math.max(800,words[i].t.length*105)):media.duration?media.currentTime/media.duration:0;
+    let p=media.duration?media.currentTime/media.duration:0;
     bars.forEach((b,j)=>b.classList.toggle('lit',j<bars.length*p));anim=requestAnimationFrame(step)
    }
    step();
-   if(device)waiting=setTimeout(end,10000)
   }
-  waiting=setTimeout(fail,3200);
+  waiting=setTimeout(fail,15000);
   try{
-   if(british){
-    const engine=window.speechSynthesis;
-    if(!engine||!window.SpeechSynthesisUtterance){fail();return}
-    const w=words[i],term=w.s||['AIDS','SARS','C-section','CT scan','NICU','GERD'].includes(w.t)?w.t:w.t.toUpperCase().split('').join(' ');
-    device=true;
-    const u=utter=new SpeechSynthesisUtterance(term);
-    u.lang='en-GB';u.rate=rate;u.volume=1;
-    if(type)u.voice=type;
-    else if(engine.getVoices?.().length){fail();return}
-    u.onstart=started;u.onend=end;u.onerror=fail;
-    if(engine.paused)engine.resume();
-    engine.speak(u);return
-   }
-   media.src=sounds?'data:audio/mpeg;base64,'+sounds[type][i]:'./audio/'+type+i+'.mp3';
+   media.src=british?'./gb/'+i+'.mp3':'data:audio/mpeg;base64,'+sounds[type][i];
    media.muted=false;try{media.volume=1}catch{}
    media.defaultPlaybackRate=rate;media.playbackRate=rate;media.preservesPitch=true;
    media.onplaying=()=>{if(live()){media.onplaying=null;media.playbackRate=rate;started();clearTimeout(waiting);waiting=setTimeout(()=>{if(live()&&media.currentTime===0)fail();else if(live())waiting=setTimeout(end,8500)},1250)}};
    media.onended=end;media.onerror=fail;
    const p=media.play();if(p)p.catch(fail)
   }catch{fail()}
- }
- attempt(0)
 }
 function helpSound(){
  const url=location.protocol.startsWith('http')?location.origin+location.pathname.replace(/index[.]html$/,''):'';
  if(!url)return toast('افتح الموقع من رابطه المنشور في المتصفح');
- dialog('لا تسمع النطق؟','<p>افتح الرابط مباشرة في <bdi>Safari</bdi> أو <bdi>Chrome</bdi> على جهازك. إذا ظهر زر <bdi>Take control</bdi> أو <bdi>Return control</bdi> فأنت داخل متصفّح بعيد وقد لا يصلك صوته.</p><input dir="ltr" id="address" readonly aria-label="رابط المعجم" value="'+url+'"><button id="copyAddress" class="btn solid next">نسخ الرابط</button><p>شغّل كلمة وارفع صوت الوسائط. تأكّد من مخرج الصوت إذا كنت تستخدم سماعات بلوتوث. اختر صوتًا بريطانيًا آخر من قائمة النطق.</p><p class="source">إذا لم يظهر صوت بريطاني، أضف صوت <bdi>English (UK)</bdi> من إعدادات النطق في جهازك ثم أعد فتح الصفحة. يمكنك اختيار التسجيلات الأمريكية الاحتياطية يدويًا</p>');
+ dialog('لا تسمع النطق؟','<p>افتح الرابط مباشرة في <bdi>Safari</bdi> أو <bdi>Chrome</bdi> على جهازك. إذا ظهر زر <bdi>Take control</bdi> أو <bdi>Return control</bdi> فأنت داخل متصفّح بعيد وقد لا يصلك صوته.</p><input dir="ltr" id="address" readonly aria-label="رابط المعجم" value="'+url+'"><button id="copyAddress" class="btn solid next">نسخ الرابط</button><p>شغّل كلمة وارفع صوت الوسائط. تأكّد من مخرج الصوت إذا كنت تستخدم سماعات بلوتوث. تأكّد من اتصالك بالإنترنت وأعد تشغيل الكلمة. تعمل التسجيلات البريطانية مباشرة دون تثبيت صوت على جهازك.</p>');
  $('address').onclick=()=>$('address').select();
  $('copyAddress').onclick=async()=>{try{await navigator.clipboard.writeText(url);$('copyAddress').textContent='تم نسخ الرابط'}catch{$('address').select();$('copyAddress').textContent='اضغط مطوّلًا على الرابط لنسخه'}}
 }
@@ -380,8 +338,8 @@ function dock(){
 }
 function rateChange(){
  rate=rate===1?.75:rate===.75?.6:1;
- $('rateN').textContent=$('slower').textContent=rate+'×'; if(!device)media.playbackRate=rate;
- if(active<0||device)listen(chosen)
+ $('rateN').textContent=$('slower').textContent=rate+'×'; media.playbackRate=rate;
+ if(active<0)listen(chosen)
 }
 function reset(q=''){
  stop();only=false;$('chapter').value='0';$('query').value=q;refresh();window.scrollTo(0,0)
@@ -407,7 +365,7 @@ function dialog(t,body){
  stop();$('dialogTitle').textContent=t;$('dialogBody').innerHTML=body;if(!$('modal').open)$('modal').showModal();dock()
 }
 $('close').onclick=()=>$('modal').close();$('modal').onclose=()=>{stop();dock()};
-$('info').onclick=()=>dialog('كيف تستخدم مِسمَع؟','<p>النطق البريطاني هو الافتراضي. يعطي الموقع الأولوية لصوت لندن إن توفر، ويمكنك اختيار صوت بريطاني آخر من القائمة. يتذكّر هذا المتصفح اختيارك للمراجعة واختبار السمع.</p><p>اضغط على كلمة لتسمعها وحدها. يعيد زر الإعادة نطقها، ويبدّل زر السرعة بين النطق العادي ومستويين أبطأ.</p><p>جرّب البحث عن «كبد» أو <bdi>hepat/o</bdi>. اضغط على جزء من الكلمة لرؤية أمثلة أخرى. تحفظ علامة الإشارة اختياراتك في هذا المتصفح.</p><p>تدل الحروف الكبيرة الملوّنة على المقطع المشدّد في النطق. تفصل الشرطات المائلة بين أجزاء الكلمة عند تحليل معناها.</p><p>من قائمة الاختبارات اختر اختبار المعاني وحدد الفصل. يمكنك مراجعة الأخطاء وإعادة اختبارها دون تغيير نتيجتك الأصلية. يمكنك اختيار فصل أو أكثر في اختبار السمع.</p><p class="source">المصدر هو جداول دليل المساق، وصفحات النطق والمعجم المصغّر في كتاب <bdi>Medical Terminology: A Short Course</bdi>، الطبعة الثامنة. أرقام الكتاب بحسب عارض PDF. تعتمد اللهجة البريطانية على أصوات جهازك. التسجيلات الأمريكية الاحتياطية مولّدة باستخدام Kokoro. قد تختلف بعض الألفاظ والاختصارات. تُعرض التهجئة المساعدة عند غياب لفظ مطابق في الكتاب.</p>');
+$('info').onclick=()=>dialog('كيف تستخدم مِسمَع؟','<p>النطق البريطاني هو الافتراضي. اختر النطق البريطاني أو أحد الصوتين الأمريكيين من القائمة. يتذكّر هذا المتصفح اختيارك للمراجعة واختبار السمع.</p><p>اضغط على كلمة لتسمعها وحدها. يعيد زر الإعادة نطقها، ويبدّل زر السرعة بين النطق العادي ومستويين أبطأ.</p><p>جرّب البحث عن «كبد» أو <bdi>hepat/o</bdi>. اضغط على جزء من الكلمة لرؤية أمثلة أخرى. تحفظ علامة الإشارة اختياراتك في هذا المتصفح.</p><p>تدل الحروف الكبيرة الملوّنة على المقطع المشدّد في النطق. تفصل الشرطات المائلة بين أجزاء الكلمة عند تحليل معناها.</p><p>من قائمة الاختبارات اختر اختبار المعاني وحدد الفصل. يمكنك مراجعة الأخطاء وإعادة اختبارها دون تغيير نتيجتك الأصلية. يمكنك اختيار فصل أو أكثر في اختبار السمع.</p><p class="source">المصدر هو جداول دليل المساق، وصفحات النطق والمعجم المصغّر في كتاب <bdi>Medical Terminology: A Short Course</bdi>، الطبعة الثامنة. أرقام الكتاب بحسب عارض PDF. التسجيلات البريطانية والأمريكية مولّدة باستخدام Kokoro. قد تختلف بعض الألفاظ والاختصارات. تُعرض التهجئة المساعدة عند غياب لفظ مطابق في الكتاب.</p>');
 $('share').onclick=async()=>{
  const url=location.protocol.startsWith('http')?location.origin+location.pathname.replace(/index[.]html$/,''):'';
  if(!url)return toast('افتح الموقع من رابطه المنشور في المتصفح');
