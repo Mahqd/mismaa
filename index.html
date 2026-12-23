@@ -57,7 +57,14 @@ dialog:has(.worksheet){width:min(910px,96%);padding:16px}
 .plate svg,.plate svg text{stroke:none}.plate svg text{font-weight:800;fill:#fff}.plate .pin circle{stroke:white}
 .mcActions{display:flex;gap:8px;align-items:stretch}.mcActions #mcNext:empty{display:none}.mcActions #mcNext:not(:empty){flex:1}.mcActions #mcReview{flex:1;color:#00675b;background:#ebfaf5;border:1px solid #80cbb6}.mcActions .btn{font-size:14px;padding:8px 4px;height:auto}.compareMC{padding:10px;border-radius:12px;background:#f2f8fa;line-height:1.8}
 </style>
-<body>
+<style>
+.mq .mix{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:7px;margin:8px 0}
+.mix button{font:inherit;font-size:14px;text-align:start;border:1px solid #859e9c88;color:inherit;background:transparent;padding:9px;border-radius:13px;min-height:44px;cursor:pointer}
+.mix button[aria-pressed=true]{background:#09675e;color:white;border-color:#09675e}
+.mix button:first-child{grid-column:1/-1}
+.mix button:before{content:"＋";display:inline-block;width:1.4em}
+.mix button[aria-pressed=true]:before{content:"✓"}
+</style><body>
 <!--
 Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)
 
@@ -389,13 +396,13 @@ $('share').onclick=async()=>{
 };
 function shuffle(arr){let a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 let batch=[],pool=[],qi=0,score=0,miss=[];
-function begin(){
- pool=filtered.length>=4?filtered.slice():words.map((_,i)=>i);batch=shuffle(pool).slice(0,5);qi=0;score=0;miss=[];question()
+function begin(selected,order,again){
+ pool=selected;batch=order;qi=0;score=0;miss=[];question()
 }
 function question(){
  if(qi>=batch.length){
  dialog('نتيجة اختبار السمع','<h2 style="text-align:center;padding:20px"><bdi>'+score+' / '+batch.length+'</bdi></h2><p>'+(miss.length?'اضغط على مصطلح لمراجعة نطقه.':'ميّزت جميع الكلمات بدقّة.')+'</p><div class="quizopts">'+miss.map(i=>'<button class="btn outline" lang="en" data-rev="'+i+'">'+icon('volume')+words[i].t+'</button>').join('')+'</div><button class="btn solid next" id="new">اختبار جديد</button>');
- $('new').onclick=begin;document.querySelectorAll('[data-rev]').forEach(e=>e.onclick=()=>listen(+e.dataset.rev));return
+ $('new').onclick=again;document.querySelectorAll('[data-rev]').forEach(e=>e.onclick=()=>listen(+e.dataset.rev));return
  }
  const id=batch[qi],x=words[id],options=shuffle([id,...shuffle(pool.filter(v=>v!==id)).sort((a,b)=>Number(words[b].t.slice(0,2)===x.t.slice(0,2))-Number(words[a].t.slice(0,2)===x.t.slice(0,2))).slice(0,3)]);
  dialog('اختبر سمعك · '+(qi+1)+' من '+batch.length,'<p>ما المصطلح الذي سمعته؟</p><div class="center"><button class="play qmain" id="quizplay" aria-label="سماع الكلمة">'+icon('volume')+'</button></div><div class="quizopts">'+options.map(i=>'<button class="btn outline" lang="en" data-ans="'+i+'">'+safe(words[i].t)+'</button>').join('')+'</div><div id="result" role="status"></div><button hidden class="btn solid next" id="next">'+(qi+1<batch.length?'السؤال التالي':'عرض النتيجة')+'</button>');
@@ -407,7 +414,7 @@ function question(){
  $('result').innerHTML='<strong>'+(yes?'صحيح':'الإجابة الصحيحة هي')+' <bdi>'+safe(x.t)+'</bdi></strong> · '+safe(x.a);$('next').hidden=false
  });listen(id)
 }
-$('quiz').onclick=begin;
+
 refresh();show(0);
 
 (()=>{
@@ -445,16 +452,69 @@ function stats(s){
 const atlas=[[1172, "الجهاز القلبي الوعائي", 245, [[218, 31, 140, 22, "Lung capillaries", "شعيرات الرئتين"], [504, 211, 66, 41, "Aorta", "الأبهر"], [216, 352, 48, 34, "Right atrium", "الأذين الأيمن"], [284, 421, 57, 33, "Right ventricle", "البطين الأيمن"], [328, 296, 49, 35, "Left atrium", "الأذين الأيسر"], [347, 381, 59, 34, "Left ventricle", "البطين الأيسر"], [0, 620, 96, 37, "Veins", "الأوردة"], [525, 619, 77, 38, "Arteries", "الشرايين"], [77, 692, 85, 37, "Venules", "الوريدات"], [441, 692, 92, 37, "Arterioles", "الشرينات"], [17, 291, 108, 37, "Heart", "القلب"], [215, 736, 145, 18, "Tissue capillaries", "الشعيرات الدموية في الأنسجة"]]], [1197, "الجهاز الهضمي", 250, [[470, 189, 92, 34, "Esophagus", "المريء"], [86, 404, 58, 37, "Liver", "الكبد"], [62, 448, 82, 36, "Gallbladder", "المرارة"], [470, 424, 75, 36, "Stomach", "المعدة"], [470, 473, 84, 35, "Pancreas", "البنكرياس"], [64, 487, 79, 35, "Duodenum", "الاثنا عشر"], [470, 508, 81, 34, "Jejunum", "الصائم"], [470, 542, 65, 34, "Ileum", "اللفائفي"], [0, 609, 144, 36, "Appendix", "الزائدة الدودية"], [470, 576, 98, 36, "Sigmoid colon", "القولون السيني"], [0, 128, 94, 35, "Mouth", "الفم"], [432, 125, 76, 34, "Pharynx", "البلعوم"], [48, 535, 96, 36, "Colon", "القولون"], [470, 631, 98, 38, "Rectum", "المستقيم"], [470, 673, 98, 36, "Anus", "الشرج"]]], [1213, "الغدد الصماء", 255, [[83, 73, 93, 26, "Pineal gland", "الغدة الصنوبرية"], [476, 90, 148, 38, "Pituitary gland", "الغدة النخامية"], [8, 182, 137, 66, "Parathyroids", "جارات الدرق"], [475, 204, 149, 37, "Thyroid", "الدرقية"], [0, 314, 121, 38, "Adrenal glands", "الكظريتان"], [27, 446, 83, 38, "Pancreas", "البنكرياس"], [43, 577, 116, 39, "Ovaries", "المبيضان"], [471, 680, 153, 39, "Testes", "الخصيتان"]]], [1262, "الهيكل العظمي", 269, [[413, 110, 94, 36, "Clavicle", "الترقوة"], [415, 157, 92, 36, "Scapula", "لوح الكتف"], [42, 186, 64, 37, "Sternum", "القص"], [0, 234, 108, 24, "Xiphoid process", "الناتئ الرهابي"], [414, 261, 97, 37, "Humerus", "العضد"], [416, 300, 78, 37, "Ulna", "الزند"], [416, 337, 84, 36, "Radius", "الكعبرة"], [57, 499, 62, 38, "Femur", "عظم الفخذ"], [74, 620, 44, 39, "Tibia", "الظنبوب"], [7, 678, 110, 38, "Fibula", "الشظية"], [413, 15, 64, 36, "Cranium", "القحف"], [414, 68, 117, 22, "Cervical vertebra", "فقرة عنقية"], [415, 198, 58, 32, "Ribs", "الأضلاع"], [415, 235, 116, 22, "Thoracic vertebra", "فقرة صدرية"], [16, 276, 112, 22, "Lumbar vertebra", "فقرة قطنية"], [0, 356, 46, 37, "Pelvis", "الحوض"], [78, 334, 36, 20, "Ilium", "الحرقفة"], [73, 360, 41, 21, "Pubis", "العانة"], [57, 386, 58, 21, "Ischium", "الإسك"], [421, 374, 57, 32, "Sacrum", "العجز"], [444, 406, 55, 35, "Carpals", "عظام الرسغ"], [422, 486, 80, 35, "Phalanges", "السلاميات"], [375, 526, 90, 35, "Metacarpals", "عظام مشط اليد"], [60, 558, 59, 35, "Patella", "الرضفة"], [360, 724, 112, 21, "Medial malleolus", "الكعب الإنسي"], [94, 743, 57, 35, "Tarsals", "عظام الرصغ"], [69, 779, 83, 34, "Metatarsals", "عظام مشط القدم"]]], [1297, "الجهاز التنفسي", 279, [[106, 179, 78, 36, "Pharynx", "البلعوم"], [477, 206, 82, 40, "Epiglottis", "لسان المزمار"], [77, 272, 64, 35, "Larynx", "الحنجرة"], [538, 261, 79, 37, "Trachea", "الرغامى"], [83, 332, 58, 37, "Pleura", "الجنب"], [47, 370, 94, 26, "Pleural space", "الحيز الجنبي"], [559, 388, 104, 38, "Bronchial tubes", "الشعب الهوائية"], [56, 454, 85, 39, "Bronchiole", "قصيبة هوائية"], [62, 552, 79, 36, "Diaphragm", "الحجاب الحاجز"], [478, 656, 128, 38, "Alveoli", "الحويصلات"], [94, 133, 89, 36, "Nose", "الأنف"], [475, 104, 76, 36, "Adenoids", "اللحمية"], [476, 168, 63, 36, "Tonsils", "اللوزتان"], [0, 398, 141, 36, "Lung", "الرئة"], [344, 460, 42, 22, "Heart", "القلب"]]], [1335, "الجهاز البولي", 289, [[572, 66, 50, 37, "Adrenal gland", "الكظر"], [527, 163, 95, 39, "Kidney", "الكلية"], [532, 246, 90, 37, "Renal pelvis", "حويضة الكلية"], [0, 243, 56, 37, "Ureters", "الحالبان"], [501, 406, 121, 38, "Urinary bladder", "المثانة البولية"], [502, 518, 90, 36, "Urethra", "الإحليل"]]], [1258, "الجهاز التناسلي الأنثوي", 259, [[432, 0, 97, 32, "Fallopian tube", "قناة فالوب"], [505, 221, 78, 25, "Ovum", "بويضة"], [475, 269, 117, 38, "Ovary", "المبيض"], [0, 198, 151, 37, "Uterus", "الرحم"], [90, 299, 64, 36, "Cervix", "عنق الرحم"], [50, 337, 104, 35, "Vagina", "المهبل"]]], [1285, "الجهاز التناسلي الذكري", 266, [[0, 54, 40, 24, "Ureter", "الحالب"], [0, 110, 106, 24, "Urinary bladder", "المثانة البولية"], [10, 220, 99, 41, "Prostate gland", "غدة البروستاتا"], [47, 265, 62, 37, "Urethra", "الإحليل"], [13, 310, 94, 38, "Vas deferens", "الأسهر"], [46, 354, 62, 37, "Penis", "القضيب"], [43, 459, 65, 36, "Scrotum", "كيس الصفن"], [14, 505, 157, 34, "Testis (testicle)", "الخصية"], [500, 456, 54, 24, "Rectum", "المستقيم"], [465, 498, 167, 25, "Glands supplying semen", "غدد تفرز مكوّنات المني"]]]];
 const sizes=[[602,754],[568,743],[624,719],[531,832],[663,730],[622,554],[592,392],[676,539]];
 const parts=atlas.flatMap(([img,name,page,rows],g)=>rows.map(([x,y,w,h,en,ar])=>({g,x,y,w,h,en,ar})));
-const pool=g=>parts.flatMap((t,i)=>g===-1||g===t.g?[i]:[]);
+const pool=g=>parts.flatMap((t,i)=>g===-1||members(g).includes(t.g)?[i]:[]);
 let ag=-1,run,training,ram={},volatile=false;
 let mode='locate';
 const titlesA={locate:'تعيين الأجزاء على الصور',mc:'اختيار من متعدد',write:'كتابة أسماء الأجزاء'};
 function setAtlas(m){mode=m;atlasSetup()}
-function systemPick(){
- return '<label for="ag">اختر الجهاز</label><select id="ag">'+['جميع الأجهزة',...atlas.map(a=>a[1])].map((a,k)=>'<option value="'+(k-1)+'" '+(ag===k-1?'selected':'')+'>'+a+' ('+pool(k-1).length+')</option>').join('')+'</select>'
+const members=k=>String(k).split('+').map(Number);
+function optionsFor(img){return img?atlas.map((_,i)=>i):names.slice(1).map((_,i)=>i+1)}
+function toggleKey(img,k,v){
+ const all=img?-1:0;
+ if(v===all)return all;
+ const set=new Set(k===all?[]:members(k));
+ if(set.has(v))set.delete(v);else set.add(v);
+ const arr=[...set].sort((a,b)=>a-b);
+ if(!arr.length||arr.length===optionsFor(img).length)return all;
+ return arr.length===1?arr[0]:arr.join('+')
+}
+function material(k){
+ if(typeof k==='string'){
+ const gs=members(k);
+ groups[k]=ids.filter(i=>words[i].c.some(c=>gs.includes(c)));
+ names[k]=gs.map(g=>names[g]).join(' + ')
+ }
+ return k
+}
+function mixed(img,k){
+ const chosen=k===(img?-1:0)?optionsFor(img):members(k);
+ const left=new Set(shuffle(img?pool(k):groups[k])),out=[];
+ const bins=chosen.map(g=>shuffle(img?pool(g):groups[g]));
+ while(left.size){
+ for(const bin of shuffle(bins)){
+ while(bin.length&&!left.has(bin[bin.length-1]))bin.pop();
+ if(bin.length){const i=bin.pop();left.delete(i);out.push(i)}
+ }
+ if(!bins.some(b=>b.length)){out.push(...left);break}
+ }
+ return out
+}
+function picker(img,k){
+ const all=img?-1:0, title=img?'اختر صورة أو أكثر':'اختر فصلًا أو أكثر';
+ const buttons=[all,...optionsFor(img)].map(v=>{
+ const label=v===all?(img?'جميع الصور':'كل الفصول والاختصارات'):img?atlas[v][1]:names[v];
+ return '<button type="button" data-group="'+v+'" aria-pressed="'+members(k).includes(v)+'">'+label+'</button>'
+ }).join('');
+ return '<strong>'+title+'</strong><div class="mix" role="group" aria-label="'+title+'">'+buttons+'</div><div class="source" role="status">'+(img?pool(k).length+' جزءًا':groups[k].length+' مصطلحًا')+' · اختبار واحد دون تكرار</div>'
+}
+function wire(img,k,change){
+ $('dialogBody').querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>{
+ const v=+b.dataset.group,next=toggleKey(img,k,v);
+ change(img?next:material(next));
+ $('dialogBody').querySelector('[data-group="'+v+'"]').focus({preventScroll:true})
+ })
+}
+function systemPick(){return picker(true,ag)}
+let ear=0;
+function earSetup(){
+ const n=Math.max(5,ear===0?optionsFor(false).length:members(ear).length);
+ openPage('اختبر سمعك',picker(false,ear)+action('listenShort','جولة قصيرة · '+n+' كلمات',true)+action('listenAll','اختبرني في كل الكلمات المحددة')+action('listenBack','قائمة الاختبارات'));
+ wire(false,ear,k=>{ear=k;earSetup()});
+ const go=count=>begin(groups[ear],mixed(false,ear).slice(0,count),earSetup);
+ bind('listenShort',()=>go(n));bind('listenAll',()=>go(groups[ear].length));bind('listenBack',menu)
 }
 function restartA(back){
- openPage('بدء الاختبار من جديد','<p>سيُمسح تقدّمك في هذا الاختبار للجهاز المختار فقط.</p>'+action('aYes','ابدأ من جديد',true)+action('aNo','إلغاء'));
+ openPage('بدء الاختبار من جديد','<p>سيُمسح تقدّمك في هذا الاختبار للصور المحددة فقط.</p>'+action('aYes','ابدأ من جديد',true)+action('aNo','إلغاء'));
  bind('aNo',back);bind('aYes',()=>mode==='write'?newPaper():launch(null))
 }
 function numberOrder(g){return pool(g).sort((a,b)=>parts[a].y-parts[b].y||parts[a].x-parts[b].x)}
@@ -514,7 +574,7 @@ function getW(){
  try{let s=cacheW[ag]||JSON.parse(localStorage.getItem(wKey()));if(s&&s.list.length===pool(ag).length&&s.list.every(i=>pool(ag).includes(i)&&typeof s.text[i]==='string'))return s}catch{}
 }
 function newPaper(){
- let list=shuffle(ag<0?atlas.map((_,i)=>i):[ag]).flatMap(g=>shuffle(pool(g)));
+ let list=mixed(true,ag);
  paper={list,text:{},locked:[],g:parts[list[0]].g,done:false};
  list.forEach(i=>paper.text[i]='');saveW();writePage()
 }
@@ -528,7 +588,7 @@ function reviewW(){
 function setupW(){
  paper=getW();
  openPage(titlesA.write,systemPick()+'<p>اكتب اسم كل جزء بالإنجليزية. اضغط على رقمه في الرسم للانتقال إلى خانته. لا فرق بين الحروف الكبيرة والصغيرة.</p>'+(paper?'<p>المعبّأ '+paper.list.filter(i=>paper.text[i].trim()).length+' من '+paper.list.length+'</p>':'')+action('wg',paper?(paper.done?'عرض النتيجة':'متابعة الكتابة'):'ابدأ الاختبار',true)+(paper?action('wr','البدء من جديد'):'')+action('wm','كل الاختبارات'));
- $('ag').onchange=e=>{ag=+e.target.value;setupW()};bind('wg',()=>!paper?newPaper():paper.done?resultW():writePage());bind('wr',()=>restartA(setupW));bind('wm',menu)
+ wire(true,ag,k=>{ag=k;setupW()});bind('wg',()=>!paper?newPaper():paper.done?resultW():writePage());bind('wr',()=>restartA(setupW));bind('wm',menu)
 }
 function resultW(){
  let bad=wrongW(),n=paper.list.length;
@@ -537,7 +597,7 @@ function resultW(){
 }
 function writePage(){
  const g=paper.g,ids=paper.list.filter(i=>parts[i].g===g),active=paper.list.filter(i=>!paper.locked.includes(i)),groupsW=[...new Set(active.map(i=>parts[i].g))],idx=groupsW.indexOf(g),last=idx===groupsW.length-1;
- openPage(paper.locked.length?'مراجعة الأخطاء':titlesA.write,'<div class="worksheet"><div class="bar"><b>'+atlas[g][1]+(groupsW.length>1?' ('+(idx+1)+' من '+groupsW.length+')':'')+'</b><span id="wcount"></span></div><progress id="wbar" max="'+paper.list.length+'" aria-label="التقدم"></progress><div class="wgrid"><div class="wview">'+figureA(g,ids,null,paper.locked)+'</div><div class="wfields">'+ids.map((i,j)=>'<label dir="ltr"><span>'+(j+1)+'</span><input aria-label="الجزء '+(j+1)+'" type="text" autocapitalize="none" autocomplete="off" spellcheck="false" autocorrect="off" maxlength="74" id="w'+i+'" '+(paper.locked.includes(i)?'readonly value="'+safe(parts[i].en)+'"':'value="'+safe(paper.text[i])+'" placeholder="English name"')+'></label>').join('')+'</div></div><div class="whint" id="whint">'+(volatile?'الحفظ مؤقت في هذه الجلسة':'اضغط الرقم لاختيار خانته، أو اضغط الرسم لتكبيره.')+'</div>'+action('wgo',last?'تصحيح الإجابات':'الجهاز التالي',true)+'<div class="bar mqfoot">'+(idx?action('wprev','السابق'):'')+action('wexit','الأجهزة')+action('wreset','البدء من جديد')+'</div></div>');
+ openPage(paper.locked.length?'مراجعة الأخطاء':titlesA.write,'<div class="worksheet">'+(groupsW.length>1?'<label for="switchW">تنقّل بين الصور بحرية</label><select id="switchW">'+groupsW.map(v=>'<option value="'+v+'" '+(v===g?'selected':'')+'>'+atlas[v][1]+'</option>').join('')+'</select>':'')+'<div class="bar"><b>'+atlas[g][1]+(groupsW.length>1?' ('+(idx+1)+' من '+groupsW.length+')':'')+'</b><span id="wcount"></span></div><progress id="wbar" max="'+paper.list.length+'" aria-label="التقدم"></progress><div class="wgrid"><div class="wview">'+figureA(g,ids,null,paper.locked)+'</div><div class="wfields">'+ids.map((i,j)=>'<label dir="ltr"><span>'+(j+1)+'</span><input aria-label="الجزء '+(j+1)+'" type="text" autocapitalize="none" autocomplete="off" spellcheck="false" autocorrect="off" maxlength="74" id="w'+i+'" '+(paper.locked.includes(i)?'readonly value="'+safe(parts[i].en)+'"':'value="'+safe(paper.text[i])+'" placeholder="English name"')+'></label>').join('')+'</div></div><div class="whint" id="whint">'+(volatile?'الحفظ مؤقت في هذه الجلسة':'اضغط الرقم لاختيار خانته، أو اضغط الرسم لتكبيره.')+'</div>'+action('wgo','تصحيح جميع الإجابات',true)+'<div class="bar mqfoot">'+(!last?action('wnext','الصورة التالية'):'')+(idx?action('wprev','السابق'):'')+action('wexit','الأجهزة')+action('wreset','البدء من جديد')+'</div></div>');
  function count(){let n=paper.list.filter(i=>paper.text[i].trim()).length;$('wbar').value=n;$('wcount').textContent='أتممت '+n+' من '+paper.list.length}
  count();
  const view=$('dialogBody').querySelector('.wview');
@@ -552,9 +612,9 @@ function writePage(){
  b.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();let next=edit[edit.indexOf(i)+1];$(next===undefined?'wgo':'w'+next).focus()}}
  });
  function move(g){paper.g=g;saveW();writePage()}
- bind('wexit',setupW);bind('wreset',()=>restartA(writePage));bind('wprev',()=>move(groupsW[idx-1]));
+ if(groupsW.length>1)$('switchW').onchange=e=>move(+e.target.value);bind('wnext',()=>move(groupsW[idx+1]));bind('wexit',setupW);bind('wreset',()=>restartA(writePage));bind('wprev',()=>move(groupsW[idx-1]));
  bind('wgo',()=>{
- if(!last)return move(groupsW[idx+1]);
+ 
  let empty=active.filter(i=>!paper.text[i].trim());
  function finish(){paper.done=true;saveW();resultW()}
  if(!empty.length)return finish();
@@ -579,13 +639,13 @@ function atlasSetup(){
  if(mode==='write')return setupW();
  let s=loadRun(),n=s?.answers.length||0;
  openPage(titlesA[mode],systemPick()+'<p>'+(mode==='mc'?'يظهر رقم واحد على الرسم. اختر اسم الجزء الذي يشير إليه من بين أربعة أسماء.':'اقرأ الاسم بالإنجليزية، ثم اضغط على الرقم الذي يشير إلى الجزء المطلوب في الرسم أو اختر الرقم أسفله.')+'</p>'+(n?stats(s):'')+action('agGo',n?(n===s.order.length?'عرض النتيجة':'متابعة الاختبار'):'ابدأ الاختبار',true)+(mode==='mc'&&n&&missed(s).length?action('mcSaved','مراجعة الأخطاء ('+missed(s).length+')'):'')+(n&&missed(s).length?action('agRetry','تدرّب على الأخطاء فقط ('+missed(s).length+')'):'')+(n?action('agNew','إعادة من البداية'):'')+action('agMenu','كل الاختبارات')+'<p class="source">الرسوم من كتاب Medical Terminology: A Short Course، الطبعة الثامنة، ملحق أجهزة الجسم.</p>');
- $('ag').onchange=e=>{ag=Number(e.target.value);atlasSetup()};
+ wire(true,ag,k=>{ag=k;atlasSetup()});
  bind('agGo',()=>launch(n?s:null));bind('agMenu',menu);
  bind('mcSaved',()=>{run=s;training=false;reviewMC(s,askA)});bind('agRetry',()=>retryA(s));
  bind('agNew',()=>{openPage('بدء اختبار جديد','<p>سيُمسح تقدّمك في الاختيار الحالي فقط.</p>'+action('agReset','ابدأ من جديد',true)+action('agBack','إلغاء'));bind('agReset',()=>launch(null));bind('agBack',atlasSetup)})
 }
 function launch(s,practiceMode=false){
- training=practiceMode;run=s||{order:shuffle(pool(ag)),answers:[]};storeRun();askA()
+ training=practiceMode;run=s||{order:mixed(true,ag),answers:[]};storeRun();askA()
 }
 function retryA(s){launch({order:shuffle(missed(s).map(k=>s.order[k])),answers:[]},true)}
 function choicesA(id){
@@ -630,23 +690,23 @@ function resultsA(){
 }
 
 function menu(){
- openPage('الاختبارات','<p>اختر المهارة التي تريد مراجعتها.</p><button class="pick" id="mqAtlas"><strong>تعيين الأجزاء على الصور</strong><span>اختر جهازًا أو راجع الأجهزة الثمانية وحدّد موضع كل جزء على الرسم.</span></button><button class="pick" id="mqMC"><strong>الصور · اختيار من متعدد</strong><span>رقم واحد على الرسم وأربعة أسماء بالإنجليزية.</span></button><button class="pick" id="mqWrite"><strong>الصور · كتابة الأسماء</strong><span>اكتب اسم كل جزء مرقّم ثم أعد المحاولة في أخطائك فقط.</span></button><button class="pick" id="mqMean"><strong>اختبار المعاني</strong><span>اختر الفصل ثم طابق المصطلح مع معناه بالإنجليزية.</span></button><button class="pick" id="mqEar"><strong>اختبر سمعك</strong><span>استمع إلى خمس كلمات وحدّد المصطلح من الخيارات.</span></button>');
- bind('mqAtlas',()=>setAtlas('locate'));bind('mqMC',()=>setAtlas('mc'));bind('mqWrite',()=>setAtlas('write'));bind('mqMean',()=>{scope=+$('chapter').value;setup()});bind('mqEar',begin)
+ openPage('الاختبارات','<p>اختر المهارة التي تريد مراجعتها.</p><button class="pick" id="mqAtlas"><strong>تعيين الأجزاء على الصور</strong><span>اختر صورة واحدة أو عدة صور وحدّد موضع كل جزء على الرسم.</span></button><button class="pick" id="mqMC"><strong>الصور · اختيار من متعدد</strong><span>رقم واحد على الرسم وأربعة أسماء بالإنجليزية.</span></button><button class="pick" id="mqWrite"><strong>الصور · كتابة الأسماء</strong><span>اكتب اسم كل جزء مرقّم ثم أعد المحاولة في أخطائك فقط.</span></button><button class="pick" id="mqMean"><strong>اختبار المعاني</strong><span>اختر فصلًا أو أكثر ثم طابق المصطلح مع معناه بالإنجليزية.</span></button><button class="pick" id="mqEar"><strong>اختبر سمعك</strong><span>استمع إلى الكلمات وحدّد المصطلح من الخيارات.</span></button>');
+ bind('mqAtlas',()=>setAtlas('locate'));bind('mqMC',()=>setAtlas('mc'));bind('mqWrite',()=>setAtlas('write'));bind('mqMean',setup);bind('mqEar',earSetup)
 }
 $('quiz').onclick=menu;
 function setup(){
  practice=false;base=read(scope);session=base;
  const started=base&&base.answers.length,done=started===groups[scope].length;
- openPage('اختبار المعاني','<label for="mqScope">مادة الاختبار</label><select id="mqScope">'+names.map((n,g)=>'<option value="'+g+'" '+(g===scope?'selected':'')+'>'+n+' ('+groups[g].length+')</option>').join('')+'</select><p class="source">'+(scope===0?'يشمل الاختصاصات والاختصارات. يظهر كل مصطلح مرة واحدة.':'تظهر المصطلحات بترتيب عشوائي دون تكرار.')+'</p>'+stats(base||{answers:[],order:groups[scope]})+
- action('mqGo',done?'عرض النتيجة':started?'متابعة الاختبار':'ابدأ الاختبار',true)+(started&&missed(base).length?action('mqReview','مراجعة الأخطاء ('+missed(base).length+')'):'')+(started?action('mqReset','اختبار جديد لهذا القسم'):'')+'<p class="source">'+(warn?'الحفظ متاح مؤقتًا حتى إغلاق الصفحة.':'يُحفظ تقدّم كل قسم على هذا المتصفح بعد كل إجابة.')+'</p>'+action('mqMenu','قائمة الاختبارات'));
- $('mqScope').onchange=e=>{scope=+e.target.value;setup();$('mqScope').focus()};
+ openPage('اختبار المعاني',picker(false,scope)+stats(base||{answers:[],order:groups[scope]})+
+ action('mqGo',done?'عرض النتيجة':started?'متابعة الاختبار':'ابدأ الاختبار',true)+(started&&missed(base).length?action('mqReview','مراجعة الأخطاء ('+missed(base).length+')'):'')+(started?action('mqReset','اختبار جديد لهذا القسم'):'')+'<p class="source">'+(warn?'الحفظ متاح مؤقتًا حتى إغلاق الصفحة.':'يُحفظ تقدّم كل مجموعة على هذا المتصفح بعد كل إجابة.')+'</p>'+action('mqMenu','قائمة الاختبارات'));
+ wire(false,scope,k=>{scope=k;setup()});
  bind('mqGo',()=>base?ask():start());bind('mqReview',review);bind('mqMenu',menu);
  bind('mqReset',()=>{
  openPage('اختبار جديد','<p>ستُستبدل نتيجة «'+names[scope]+'» وأخطاؤها فقط. هل تريد البدء من جديد؟</p>'+action('mqCancel','الاحتفاظ بالتقدّم')+action('mqRestart','ابدأ من جديد',true));
  bind('mqCancel',setup);bind('mqRestart',start)
  })
 }
-function start(){base=session={order:shuffle(groups[scope]),answers:[]};practice=false;save();ask()}
+function start(){base=session={order:mixed(false,scope),answers:[]};practice=false;save();ask()}
 const overlap=[[345,346],[150,317],[314,315],[319,322],[324,197,135,152,326],[370,396],[29,394],[379,29],[270,271],[268,269],[282,283],[284,285],[286,287],[288,289],[274,275],[276,277],[278,279],[280,281],[33,273],[19,272],[345,346,354],[352,357],[367,395],[375,382,377,380],[209,458],[145,146,179]];
 function choices(id,g){
  const w=words[id], normEnglish=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
