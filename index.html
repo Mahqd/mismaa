@@ -313,7 +313,7 @@ function listen(i,type=preferred){
   }
   waiting=setTimeout(fail,15000);
   try{
-   media.src=british?(type==='gm'?'./ukm/':'./ukf/')+i+'.mp3':'data:audio/mpeg;base64,'+sounds[type][i];
+   media.src=british?(type==='gm'?'./male10/':'./emma/')+i+'.mp3':'data:audio/mpeg;base64,'+sounds[type][i];
    media.muted=false;try{media.volume=1}catch{}
    media.defaultPlaybackRate=rate;media.playbackRate=rate;media.preservesPitch=true;
    media.onplaying=()=>{if(live()){media.onplaying=null;media.playbackRate=rate;started();clearTimeout(waiting);waiting=setTimeout(()=>{if(live()&&media.currentTime===0)fail();else if(live())waiting=setTimeout(end,8500)},1250)}};
@@ -366,7 +366,7 @@ function dialog(t,body){
  stop();$('dialogTitle').textContent=t;$('dialogBody').innerHTML=body;if(!$('modal').open)$('modal').showModal();dock()
 }
 $('close').onclick=()=>$('modal').close();$('modal').onclose=()=>{stop();dock()};
-$('info').onclick=()=>dialog('كيف تستخدم مِسمَع؟','<p>النطق البريطاني هو الافتراضي. اختر النطق البريطاني أو أحد الصوتين الأمريكيين من القائمة. يتذكّر هذا المتصفح اختيارك للمراجعة واختبار السمع.</p><p>اضغط على كلمة لتسمعها وحدها. يعيد زر الإعادة نطقها، ويبدّل زر السرعة بين النطق العادي ومستويين أبطأ.</p><p>جرّب البحث عن «كبد» أو <bdi>hepat/o</bdi>. اضغط على جزء من الكلمة لرؤية أمثلة أخرى. تحفظ علامة الإشارة اختياراتك في هذا المتصفح.</p><p>تدل الحروف الكبيرة الملوّنة على المقطع المشدّد في النطق. تفصل الشرطات المائلة بين أجزاء الكلمة عند تحليل معناها.</p><p>من قائمة الاختبارات اختر اختبار المعاني وحدد الفصل. يمكنك مراجعة الأخطاء وإعادة اختبارها دون تغيير نتيجتك الأصلية. اختر الفصول واللهجة والصوت من داخل اختبار السمع.</p><p class="source">المصدر هو جداول دليل المساق، وصفحات النطق والمعجم المصغّر في كتاب <bdi>Medical Terminology: A Short Course</bdi>، الطبعة الثامنة. أرقام الكتاب بحسب عارض PDF. التسجيلات البريطانية والأمريكية مولّدة باستخدام Kokoro. قد تختلف بعض الألفاظ والاختصارات. تُعرض التهجئة المساعدة عند غياب لفظ مطابق في الكتاب.</p>');
+$('info').onclick=()=>dialog('كيف تستخدم مِسمَع؟','<p>النطق البريطاني هو الافتراضي. اختر الصوت النسائي أو الرجالي باللهجة البريطانية أو الأمريكية من القائمة. يتذكّر هذا المتصفح اختيارك للمراجعة واختبار السمع.</p><p>اضغط على كلمة لتسمعها وحدها. يعيد زر الإعادة نطقها، ويبدّل زر السرعة بين النطق العادي ومستويين أبطأ.</p><p>جرّب البحث عن «كبد» أو <bdi>hepat/o</bdi>. اضغط على جزء من الكلمة لرؤية أمثلة أخرى. تحفظ علامة الإشارة اختياراتك في هذا المتصفح.</p><p>تدل الحروف الكبيرة الملوّنة على المقطع المشدّد في النطق. تفصل الشرطات المائلة بين أجزاء الكلمة عند تحليل معناها.</p><p>من قائمة الاختبارات اختر اختبار المعاني وحدد الفصل. يمكنك مراجعة الأخطاء وإعادة اختبارها دون تغيير نتيجتك الأصلية. اختر الفصول واللهجة والصوت من داخل اختبار السمع.</p><p class="source">المصدر هو جداول دليل المساق، وصفحات النطق والمعجم المصغّر في كتاب <bdi>Medical Terminology: A Short Course</bdi>، الطبعة الثامنة. أرقام الكتاب بحسب عارض PDF. التسجيلات البريطانية والأمريكية مولّدة باستخدام Kokoro. قد تختلف بعض الألفاظ والاختصارات. تُعرض التهجئة المساعدة عند غياب لفظ مطابق في الكتاب.</p>');
 $('share').onclick=async()=>{
  const url=location.protocol.startsWith('http')?location.origin+location.pathname.replace(/index[.]html$/,''):'';
  if(!url)return toast('افتح الموقع من رابطه المنشور في المتصفح');
