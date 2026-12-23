@@ -1,4 +1,4 @@
-name: Prepare chapter five audio and audit playback
+name: Review British specialist terminology
 on:
   push:
     paths: ['.github/workflows/render-uk.yml']
@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        speaker: [bf_emma, bm_daniel, af_heart, am_michael]
+        speaker: [bf_emma, bm_daniel]
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -51,60 +51,7 @@ jobs:
           def alt(k,d):
               b=base64.b64encode(d).decode()
               for j in range(0,len(b),2100): print('CLIP'+str(k)+':'+b[j:j+2100])
-          for i,t in enumerate(terms):
-              ph=ipa[i] if gb else ipa[i].replace('əʊ','oʊ').replace('ɒ','ɑː').replace('ɔːθ','ɔːɹθ').replace('ɑːθ','ɑːɹθ')
-              d=create(ph,True,0.96)
-              (path/f'{i+480}.mp3').write_bytes(d)
-              alt(i+480,d)
-              alt(i+580,create(t,False,1))
-          if short=='gm':
-              for n,(p,speed) in enumerate([('sɛfˈælɪk',1.0),('səfˈælɪk',.9),('sɪfˈælɪk',1.06),('cephalic',.97),('sɛfˈælɪk.',.96)]):
-                  alt(n,create(p,n!=3,speed))
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: voice-${{ matrix.speaker }}
-          path: clips
-          retention-days: 1
-  publish:
-    needs: render
-    permissions:
-      contents: write
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: voice-*
-          merge-multiple: true
-          path: .
-      - run: |
-          pip install miniaudio numpy
-          python - <<'PY'
-          import miniaudio, pathlib, math, base64, json, numpy as np
-          root=pathlib.Path
-          bundle=json.JSONDecoder().raw_decode(root('voices-v1.txt').read_text().split('const sounds=')[1])[0]
-          checked=0
-          for v in ('f','m','gm','gb'):
-              for i in range(500):
-                  data=(root('vocab11')/v/f'{i}.mp3').read_bytes() if i>=480 else base64.b64decode(bundle[v][i]) if v in ('f','m') else (root('emma' if v=='gb' else 'male10')/f'{i}.mp3').read_bytes()
-                  y=np.asarray(miniaudio.decode(data,nchannels=1,sample_rate=24000).samples,dtype=float)
-                  peak=np.max(np.abs(y))
-                  rms=np.sqrt(np.mean(y*y))
-                  assert 4000<len(y)<250000 and peak>2000 and rms>70,(v,i,rms,peak)
-                  if (np.abs(y)>=32760).mean()>.0003 or rms<700 or len(y)<9200: print('CHECK',v,i,round(rms),len(y))
-                  checked+=1
-          print('Checked',checked)
-          PY
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- vocab11/*/*.mp3
-          git commit -m "Stage chapter five audio after decoding all 2000 tracks"
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh auth setup-git
-          git push origin HEAD:main
+          for i,ph in {387:'ˌɔːθəʊpˈiːdɪst',297:'pəθˈɒlədʒi',128:'kˌɑːdiəʊmˈɛɡəli',7:'sɛfˈælɪk',159:'ɹˌaɪnəɹˈiːə',322:'lˌɪmfædɪnˈɒpəθi'}.items():
+              for j,rate in enumerate([.94,1.03]):
+                  alt(i+j*1000,create(ph,True,rate))
