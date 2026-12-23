@@ -1,0 +1,110 @@
+name: Prepare chapter five audio and audit playback
+on:
+  push:
+    paths: ['.github/workflows/render-uk.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    strategy:
+      fail-fast: false
+      matrix:
+        speaker: [bf_emma, bm_daniel, af_heart, am_michael]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install kokoro-onnx==0.4.9 lameenc
+          for file in kokoro-v1.0.onnx voices-v1.0.bin; do
+            curl -fsSL --retry 3 "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$file" -o "$file"
+          done
+      - shell: python
+        run: |
+          from kokoro_onnx import Kokoro
+          import json,numpy as np,lameenc,pathlib
+          model=Kokoro('kokoro-v1.0.onnx','voices-v1.0.bin')
+          voice='${{ matrix.speaker }}'
+          short={'bf_emma':'gb','bm_daniel':'gm','af_heart':'f','am_michael':'m'}[voice]
+          path=pathlib.Path('clips')/'vocab11'/short
+          path.mkdir(parents=True)
+          gb=voice[0]=='b'
+          lang='en-gb' if gb else 'en-us'
+          terms=['geriatrics','iatrogenic','nephrostomy','nosocomial','obstetric','orthodontist','periodontist','endodontist','pedodontist','prosthodontist','oncogenic','optometrist','optician','rectocele','vasculitis','ulcerative colitis',"Crohn's disease",'inflammatory bowel disease','rheumatoid arthritis','subluxation']
+          ipa=['dʒˌɛɹiˈætɹɪks','aɪˌætɹəʊdʒˈɛnɪk','nɛfɹˈɒstəmi','nˌɒsəʊkˈəʊmiəl','ɒbstˈɛtɹɪk','ˌɔːθəʊdˈɒntɪst','pˌɛɹiəʊdˈɒntɪst','ˌɛndəʊdˈɒntɪst','pˌiːdəʊdˈɒntɪst','pɹˌɒsθəʊdˈɒntɪst','ˌɒŋkəʊdʒˈɛnɪk','ɒptˈɒmətɹɪst','ɒptˈɪʃən','ɹˈɛktəʊsiːl','vˌæskjʊlˈaɪtɪs','ˈʌlsəɹətɪv kəlˈaɪtɪs','kɹˈəʊnz dɪzˈiːz','ɪnflˈæmətəɹi bˈaʊəl dɪzˈiːz','ɹˈuːmətɔɪd ɑːθɹˈaɪtɪs','sˌʌblʌksˈeɪʃən']
+          import base64
+          def create(t,phone,speed):
+              y,hz=model.create(t,voice=voice,speed=speed,lang=lang,is_phonemes=phone)
+              peak=np.abs(y).max()
+              assert peak>0.01 and .2<len(y)/hz<10,t
+              enc=lameenc.Encoder()
+              enc.set_bit_rate(96)
+              enc.set_in_sample_rate(hz)
+              enc.set_channels(1)
+              enc.set_quality(2)
+              return enc.encode((y*27000/peak).astype('<i2').tobytes())+enc.flush()
+          def alt(k,d):
+              b=base64.b64encode(d).decode()
+              for j in range(0,len(b),2100): print('CLIP'+str(k)+':'+b[j:j+2100])
+          for i,t in enumerate(terms):
+              ph=ipa[i] if gb else ipa[i].replace('əʊ','oʊ').replace('ɒ','ɑː').replace('ɔːθ','ɔːɹθ').replace('ɑːθ','ɑːɹθ')
+              d=create(ph,True,0.96)
+              (path/f'{i+480}.mp3').write_bytes(d)
+              alt(i+480,d)
+              alt(i+580,create(t,False,1))
+          if short=='gm':
+              for n,(p,speed) in enumerate([('sɛfˈælɪk',1.0),('səfˈælɪk',.9),('sɪfˈælɪk',1.06),('cephalic',.97),('sɛfˈælɪk.',.96)]):
+                  alt(n,create(p,n!=3,speed))
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-${{ matrix.speaker }}
+          path: clips
+          retention-days: 1
+  publish:
+    needs: render
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: voice-*
+          merge-multiple: true
+          path: .
+      - run: |
+          pip install miniaudio numpy
+          python - <<'PY'
+          import miniaudio, pathlib, math, base64, json, numpy as np
+          root=pathlib.Path
+          bundle=json.JSONDecoder().raw_decode(root('voices-v1.txt').read_text().split('const sounds=')[1])[0]
+          checked=0
+          for v in ('f','m','gm','gb'):
+              for i in range(500):
+                  data=(root('vocab11')/v/f'{i}.mp3').read_bytes() if i>=480 else base64.b64decode(bundle[v][i]) if v in ('f','m') else (root('emma' if v=='gb' else 'male10')/f'{i}.mp3').read_bytes()
+                  y=np.asarray(miniaudio.decode(data,nchannels=1,sample_rate=24000).samples,dtype=float)
+                  peak=np.max(np.abs(y))
+                  rms=np.sqrt(np.mean(y*y))
+                  assert 4000<len(y)<250000 and peak>2000 and rms>70,(v,i,rms,peak)
+                  if (np.abs(y)>=32760).mean()>.0003 or rms<700 or len(y)<9200: print('CHECK',v,i,round(rms),len(y))
+                  checked+=1
+          print('Checked',checked)
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- vocab11/*/*.mp3
+          git commit -m "Stage chapter five audio after decoding all 2000 tracks"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git push origin HEAD:main
