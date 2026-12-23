@@ -64,7 +64,10 @@ dialog:has(.worksheet){width:min(910px,96%);padding:16px}
 .mix button:first-child{grid-column:1/-1}
 .mix button:before{content:"＋";display:inline-block;width:1.4em}
 .mix button[aria-pressed=true]:before{content:"✓"}
-</style><body>
+.ukPick{display:flex;align-items:center;gap:8px;min-width:0;flex:1;font-weight:700}
+.ukPick select{min-width:0;max-width:100%;flex:1;font:inherit;padding:8px;border-radius:12px;color:#00685f;background:white;border:1px solid #bed6dc;min-height:44px;appearance:auto}
+</style>
+<body>
 <!--
 Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)
 
@@ -168,7 +171,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <div class="filters"><label><select id="chapter" aria-label="الفصل"><option value="0">كل الفصول</option><option value="1">الفصل الأول</option><option value="2">الفصل الثاني</option><option value="3">الفصل الثالث</option><option value="4">الفصل الرابع</option><option value="5">الاختصاصات</option><option value="6">الاختصارات</option></select><span data-i="chev"></span></label>
 <label><select id="sort" aria-label="ترتيب المصطلحات"><option value="guide">ترتيب الدليل</option><option value="az">أبجدي A–Z</option></select><span data-i="chev"></span></label>
 <button id="saved" class="btn outline" aria-pressed="false" aria-label="عرض المحفوظات"><i data-i="bookmark"></i><span>المحفوظات</span><bdi id="qty"></bdi></button></div>
-<div class="voices"><div class="sourceSwitch" role="group" aria-label="اختر الصوت لسماع الكلمة"><button id="f">صوت نسائي</button><button id="m">صوت رجالي</button><button id="native">صوت الجهاز</button></div><button id="audioHelp" aria-label="لا تسمع النطق؟"><span>لا تسمع النطق؟</span><b>؟</b></button></div></div>
+<div class="voices"><label class="ukPick">النطق<select id="ukVoice" aria-label="اختر صوت النطق"></select></label><button id="audioHelp" aria-label="لا تسمع النطق؟"><span>لا تسمع النطق؟</span><b>؟</b></button></div></div>
 <div class="list" id="list"></div></section>
 <aside><div id="top" class="player">
 <div class="bar"><span class="tag" id="tag"></span><button id="pin" class="ico" data-i="bookmark" aria-label="حفظ المصطلح"></button></div>
@@ -195,7 +198,6 @@ function preloadAudio(){
  }).catch(()=>{loadingAudio=null});
  return loadingAudio
 }
-preloadAudio();
 const $=id=>document.getElementById(id),icons={
 wave:'M2 10v4m4-9v14m4-17v20m4-15v10m4-13v16m4-10v4',
 bookmark:'M6 4a1 1 0 011-1h10a1 1 0 011 1v17l-6-4-6 4Z',
@@ -261,16 +263,31 @@ function paint(){
  document.querySelectorAll('[data-row]').forEach(r=>{const yes=active===+r.dataset.row&&!$('modal').open;r.classList.toggle('sounding',yes);r.querySelector('.sound').innerHTML=icon(yes?'stop':'volume')});
  if($('quizplay'))$('quizplay').innerHTML=icon(active>=0?'stop':'volume');
 }
-const voicesList={f:'صوت نسائي',m:'صوت رجالي',native:'صوت الجهاز'};
-let waiting,utter,preferred='f';
-try{const old=localStorage.getItem('misma.voice.v3');if(Object.keys(voicesList).includes(old))preferred=old}catch{}
-function mode(value,persist=true){
- preferred=value;
- for(const key of Object.keys(voicesList))$(key).setAttribute('aria-pressed',String(key===value));
- if(persist)try{localStorage.setItem('misma.voice.v3',value)}catch{}
+let waiting,utter,preferred='uk';
+const voiceMenu=$('ukVoice');
+const britishVoices=()=>Array.from(window.speechSynthesis?.getVoices?.()||[])
+ .filter(v=>/^en[-_]GB(?:$|[-_])/i.test(v.lang))
+ .sort((a,b)=>rankUK(b)-rankUK(a));
+function rankUK(v){
+ return 1000*Number(/london/i.test(v.name))+100*Number(/premium|natural|enhanced|neural|ممتاز|محسّن/i.test(v.name))+10*Number(/serena|daniel|oliver|kate|libby|sonia|ryan|google uk/i.test(v.name))+Number(!!v.localService)
 }
-mode(preferred);
-for(const key of Object.keys(voicesList))$(key).onclick=()=>{mode(key);listen(chosen)};
+const voiceKey=v=>'uk:'+v.voiceURI+'|'+v.name;
+try{const saved=localStorage.getItem('mismaa.uk.v1');if(saved?.startsWith('uk:')||saved==='f'||saved==='m')preferred=saved}catch{}
+function voiceOptions(){
+ const uk=britishVoices();
+ voiceMenu.replaceChildren(new Option('بريطاني تلقائي'+(uk.length?' · '+uk[0].name:''),'uk'));
+ for(const v of uk)voiceMenu.add(new Option('بريطاني · '+v.name,voiceKey(v)));
+ voiceMenu.add(new Option('أمريكي · نسائي (احتياطي)','f'));
+ voiceMenu.add(new Option('أمريكي · رجالي (احتياطي)','m'));
+ voiceMenu.value=uk.some(v=>voiceKey(v)===preferred)||['f','m'].includes(preferred)?preferred:'uk'
+}
+voiceOptions();
+window.speechSynthesis?.addEventListener?.('voiceschanged',voiceOptions);
+voiceMenu.onchange=()=>{
+ preferred=voiceMenu.value;
+ try{localStorage.setItem('mismaa.uk.v1',preferred)}catch{}
+ listen(chosen)
+};
 function quiet(){
  clearTimeout(waiting);cancelAnimationFrame(anim);
  media.onended=media.onerror=media.onplaying=null;media.pause();
@@ -283,13 +300,16 @@ function stop(){
 }
 function listen(i){
  stop();active=i;paint();
- if(!sounds&&preferred!=='native'){
+ const british=preferred.startsWith('uk');
+ if(!sounds&&!british){
    const pending=run;toast('جارٍ تحميل النطق…');
    preloadAudio().then(()=>{if(pending!==run)return;if(sounds)listen(i);else{stop();helpSound()}});
    return
  }
  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
- const order=[preferred,...Object.keys(voicesList).filter(k=>k!==preferred)];
+ const uk=british?britishVoices():[];
+ const chosenUK=uk.find(v=>voiceKey(v)===preferred)||uk[0];
+ const order=british?[chosenUK,...uk.filter(v=>v!==chosenUK).slice(0,2)]:[preferred];
  function attempt(index){
   const type=order[index];
   const id=++run,live=()=>id===run,bars=[...$('wave').children];
@@ -301,13 +321,13 @@ function listen(i){
    }
    end();
    if($('modal').open){
-    if(!$('soundError'))$('dialogBody').insertAdjacentHTML('afterbegin','<p id="soundError" role="alert">تعذّر النطق. افتح رابط المعجم مباشرة في Safari أو Chrome.</p>');
+    if(!$('soundError'))$('dialogBody').insertAdjacentHTML('afterbegin','<p id="soundError" role="alert">تعذّر تشغيل النطق. جرّب صوتًا بريطانيًا آخر من قائمة النطق في المعجم أو أضف صوت English (UK) إلى الجهاز.</p>');
    }else helpSound();
   };
   function started(){
    if(!live())return;
    clearTimeout(waiting);
-   if(index){mode(type,false);toast('تغيّر الصوت مؤقتًا إلى '+voicesList[type])}
+   if(index)toast('تم استخدام صوت بريطاني آخر')
    const at=performance.now();
    function step(){
     if(!live())return;
@@ -319,16 +339,15 @@ function listen(i){
   }
   waiting=setTimeout(fail,3200);
   try{
-   if(type==='native'){
+   if(british){
     const engine=window.speechSynthesis;
     if(!engine||!window.SpeechSynthesisUtterance){fail();return}
     const w=words[i],term=w.s||['AIDS','SARS','C-section','CT scan','NICU','GERD'].includes(w.t)?w.t:w.t.toUpperCase().split('').join(' ');
     device=true;
     const u=utter=new SpeechSynthesisUtterance(term);
-    u.lang='en-US';u.rate=rate;u.volume=1;
-    const voices=engine.getVoices?.()||[];
-    const voice=voices.find(v=>/^en[-_]US$/i.test(v.lang)&&v.localService)||voices.find(v=>/^en[-_]US$/i.test(v.lang));
-    if(voice)u.voice=voice;
+    u.lang='en-GB';u.rate=rate;u.volume=1;
+    if(type)u.voice=type;
+    else if(engine.getVoices?.().length){fail();return}
     u.onstart=started;u.onend=end;u.onerror=fail;
     if(engine.paused)engine.resume();
     engine.speak(u);return
@@ -346,7 +365,7 @@ function listen(i){
 function helpSound(){
  const url=location.protocol.startsWith('http')?location.origin+location.pathname.replace(/index[.]html$/,''):'';
  if(!url)return toast('افتح الموقع من رابطه المنشور في المتصفح');
- dialog('لا تسمع النطق؟','<p>افتح الرابط مباشرة في <bdi>Safari</bdi> أو <bdi>Chrome</bdi> على جهازك. إذا ظهر زر <bdi>Take control</bdi> أو <bdi>Return control</bdi> فأنت داخل متصفّح بعيد وقد لا يصلك صوته.</p><input dir="ltr" id="address" readonly aria-label="رابط المعجم" value="'+url+'"><button id="copyAddress" class="btn solid next">نسخ الرابط</button><p>شغّل كلمة وارفع صوت الوسائط. تأكّد من مخرج الصوت إذا كنت تستخدم سماعات بلوتوث. جرّب الصوت النسائي أو الرجالي، أو اختر صوت الجهاز.</p><p class="source">يعتمد صوت الجهاز على الأصوات الإنجليزية المتاحة في نظامك، وقد يختلف نطق بعض الاختصارات.</p>');
+ dialog('لا تسمع النطق؟','<p>افتح الرابط مباشرة في <bdi>Safari</bdi> أو <bdi>Chrome</bdi> على جهازك. إذا ظهر زر <bdi>Take control</bdi> أو <bdi>Return control</bdi> فأنت داخل متصفّح بعيد وقد لا يصلك صوته.</p><input dir="ltr" id="address" readonly aria-label="رابط المعجم" value="'+url+'"><button id="copyAddress" class="btn solid next">نسخ الرابط</button><p>شغّل كلمة وارفع صوت الوسائط. تأكّد من مخرج الصوت إذا كنت تستخدم سماعات بلوتوث. اختر صوتًا بريطانيًا آخر من قائمة النطق.</p><p class="source">إذا لم يظهر صوت بريطاني، أضف صوت <bdi>English (UK)</bdi> من إعدادات النطق في جهازك ثم أعد فتح الصفحة. يمكنك اختيار التسجيلات الأمريكية الاحتياطية يدويًا</p>');
  $('address').onclick=()=>$('address').select();
  $('copyAddress').onclick=async()=>{try{await navigator.clipboard.writeText(url);$('copyAddress').textContent='تم نسخ الرابط'}catch{$('address').select();$('copyAddress').textContent='اضغط مطوّلًا على الرابط لنسخه'}}
 }
@@ -388,7 +407,7 @@ function dialog(t,body){
  stop();$('dialogTitle').textContent=t;$('dialogBody').innerHTML=body;if(!$('modal').open)$('modal').showModal();dock()
 }
 $('close').onclick=()=>$('modal').close();$('modal').onclose=()=>{stop();dock()};
-$('info').onclick=()=>dialog('كيف تستخدم مِسمَع؟','<p>اختر الصوت النسائي أو الرجالي لسماع الكلمة المحددة. يتذكّر هذا المتصفح اختيارك للمراجعة واختبار السمع.</p><p>اضغط على كلمة لتسمعها وحدها. يعيد زر الإعادة نطقها، ويبدّل زر السرعة بين النطق العادي ومستويين أبطأ.</p><p>جرّب البحث عن «كبد» أو <bdi>hepat/o</bdi>. اضغط على جزء من الكلمة لرؤية أمثلة أخرى. تحفظ علامة الإشارة اختياراتك في هذا المتصفح.</p><p>تدل الحروف الكبيرة الملوّنة على المقطع المشدّد في النطق. تفصل الشرطات المائلة بين أجزاء الكلمة عند تحليل معناها.</p><p>من قائمة الاختبارات اختر اختبار المعاني وحدد الفصل. يمكنك مراجعة الأخطاء وإعادة اختبارها دون تغيير نتيجتك الأصلية. يختار اختبار السمع أسئلته من نتائجك الحالية متى توفرت أربعة مصطلحات على الأقل.</p><p class="source">المصدر هو جداول دليل المساق، وصفحات النطق والمعجم المصغّر في كتاب <bdi>Medical Terminology: A Short Course</bdi>، الطبعة الثامنة. أرقام الكتاب بحسب عارض PDF. الصوتان النسائي والرجالي مولّدان بالذكاء الاصطناعي باستخدام Kokoro بالإنجليزية الأمريكية. قد تختلف بعض الألفاظ والاختصارات. تُعرض التهجئة المساعدة عند غياب لفظ مطابق في الكتاب.</p>');
+$('info').onclick=()=>dialog('كيف تستخدم مِسمَع؟','<p>النطق البريطاني هو الافتراضي. يعطي الموقع الأولوية لصوت لندن إن توفر، ويمكنك اختيار صوت بريطاني آخر من القائمة. يتذكّر هذا المتصفح اختيارك للمراجعة واختبار السمع.</p><p>اضغط على كلمة لتسمعها وحدها. يعيد زر الإعادة نطقها، ويبدّل زر السرعة بين النطق العادي ومستويين أبطأ.</p><p>جرّب البحث عن «كبد» أو <bdi>hepat/o</bdi>. اضغط على جزء من الكلمة لرؤية أمثلة أخرى. تحفظ علامة الإشارة اختياراتك في هذا المتصفح.</p><p>تدل الحروف الكبيرة الملوّنة على المقطع المشدّد في النطق. تفصل الشرطات المائلة بين أجزاء الكلمة عند تحليل معناها.</p><p>من قائمة الاختبارات اختر اختبار المعاني وحدد الفصل. يمكنك مراجعة الأخطاء وإعادة اختبارها دون تغيير نتيجتك الأصلية. يمكنك اختيار فصل أو أكثر في اختبار السمع.</p><p class="source">المصدر هو جداول دليل المساق، وصفحات النطق والمعجم المصغّر في كتاب <bdi>Medical Terminology: A Short Course</bdi>، الطبعة الثامنة. أرقام الكتاب بحسب عارض PDF. تعتمد اللهجة البريطانية على أصوات جهازك. التسجيلات الأمريكية الاحتياطية مولّدة باستخدام Kokoro. قد تختلف بعض الألفاظ والاختصارات. تُعرض التهجئة المساعدة عند غياب لفظ مطابق في الكتاب.</p>');
 $('share').onclick=async()=>{
  const url=location.protocol.startsWith('http')?location.origin+location.pathname.replace(/index[.]html$/,''):'';
  if(!url)return toast('افتح الموقع من رابطه المنشور في المتصفح');
