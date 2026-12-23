@@ -265,8 +265,9 @@ function paint(){
 }
 let waiting,preferred='gb';
 const voiceMenu=$('ukVoice');
-voiceMenu.replaceChildren(new Option('بريطاني · نسائي','gb'),new Option('أمريكي · نسائي','f'),new Option('أمريكي · رجالي','m'));
-try{const saved=localStorage.getItem('mismaa.audio.v2');if(['gb','f','m'].includes(saved))preferred=saved}catch{}
+const voiceLabels={gb:'بريطاني · نسائي',gm:'بريطاني · رجالي',f:'أمريكي · نسائي',m:'أمريكي · رجالي'};
+voiceMenu.replaceChildren(...Object.entries(voiceLabels).map(([k,v])=>new Option(v,k)));
+try{const saved=localStorage.getItem('mismaa.audio.v2');if(['gb','gm','f','m'].includes(saved))preferred=saved}catch{}
 voiceMenu.value=preferred;
 voiceMenu.onchange=()=>{
  preferred=voiceMenu.value;
@@ -281,16 +282,16 @@ function quiet(){
 function stop(){
  run++;quiet();active=-1;paint();$('wave').querySelectorAll('i').forEach(el=>el.classList.remove('lit'))
 }
-function listen(i){
+function listen(i,type=preferred){
  stop();active=i;paint();
- const british=preferred==='gb';
+ const british=type==='gb'||type==='gm';
  if(!sounds&&!british){
    const pending=run;toast('جارٍ تحميل النطق…');
-   preloadAudio().then(()=>{if(pending!==run)return;if(sounds)listen(i);else{stop();helpSound()}});
+   preloadAudio().then(()=>{if(pending!==run)return;if(sounds)listen(i,type);else{stop();helpSound()}});
    return
  }
  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
- const type=preferred;
+
   const id=++run,live=()=>id===run,bars=[...$('wave').children];
   const end=()=>{if(live())stop()};
   const fail=()=>{
@@ -312,7 +313,7 @@ function listen(i){
   }
   waiting=setTimeout(fail,15000);
   try{
-   media.src=british?'./gb/'+i+'.mp3':'data:audio/mpeg;base64,'+sounds[type][i];
+   media.src=british?(type==='gm'?'./ukm/':'./ukf/')+i+'.mp3':'data:audio/mpeg;base64,'+sounds[type][i];
    media.muted=false;try{media.volume=1}catch{}
    media.defaultPlaybackRate=rate;media.playbackRate=rate;media.preservesPitch=true;
    media.onplaying=()=>{if(live()){media.onplaying=null;media.playbackRate=rate;started();clearTimeout(waiting);waiting=setTimeout(()=>{if(live()&&media.currentTime===0)fail();else if(live())waiting=setTimeout(end,8500)},1250)}};
@@ -365,33 +366,13 @@ function dialog(t,body){
  stop();$('dialogTitle').textContent=t;$('dialogBody').innerHTML=body;if(!$('modal').open)$('modal').showModal();dock()
 }
 $('close').onclick=()=>$('modal').close();$('modal').onclose=()=>{stop();dock()};
-$('info').onclick=()=>dialog('كيف تستخدم مِسمَع؟','<p>النطق البريطاني هو الافتراضي. اختر النطق البريطاني أو أحد الصوتين الأمريكيين من القائمة. يتذكّر هذا المتصفح اختيارك للمراجعة واختبار السمع.</p><p>اضغط على كلمة لتسمعها وحدها. يعيد زر الإعادة نطقها، ويبدّل زر السرعة بين النطق العادي ومستويين أبطأ.</p><p>جرّب البحث عن «كبد» أو <bdi>hepat/o</bdi>. اضغط على جزء من الكلمة لرؤية أمثلة أخرى. تحفظ علامة الإشارة اختياراتك في هذا المتصفح.</p><p>تدل الحروف الكبيرة الملوّنة على المقطع المشدّد في النطق. تفصل الشرطات المائلة بين أجزاء الكلمة عند تحليل معناها.</p><p>من قائمة الاختبارات اختر اختبار المعاني وحدد الفصل. يمكنك مراجعة الأخطاء وإعادة اختبارها دون تغيير نتيجتك الأصلية. يمكنك اختيار فصل أو أكثر في اختبار السمع.</p><p class="source">المصدر هو جداول دليل المساق، وصفحات النطق والمعجم المصغّر في كتاب <bdi>Medical Terminology: A Short Course</bdi>، الطبعة الثامنة. أرقام الكتاب بحسب عارض PDF. التسجيلات البريطانية والأمريكية مولّدة باستخدام Kokoro. قد تختلف بعض الألفاظ والاختصارات. تُعرض التهجئة المساعدة عند غياب لفظ مطابق في الكتاب.</p>');
+$('info').onclick=()=>dialog('كيف تستخدم مِسمَع؟','<p>النطق البريطاني هو الافتراضي. اختر النطق البريطاني أو أحد الصوتين الأمريكيين من القائمة. يتذكّر هذا المتصفح اختيارك للمراجعة واختبار السمع.</p><p>اضغط على كلمة لتسمعها وحدها. يعيد زر الإعادة نطقها، ويبدّل زر السرعة بين النطق العادي ومستويين أبطأ.</p><p>جرّب البحث عن «كبد» أو <bdi>hepat/o</bdi>. اضغط على جزء من الكلمة لرؤية أمثلة أخرى. تحفظ علامة الإشارة اختياراتك في هذا المتصفح.</p><p>تدل الحروف الكبيرة الملوّنة على المقطع المشدّد في النطق. تفصل الشرطات المائلة بين أجزاء الكلمة عند تحليل معناها.</p><p>من قائمة الاختبارات اختر اختبار المعاني وحدد الفصل. يمكنك مراجعة الأخطاء وإعادة اختبارها دون تغيير نتيجتك الأصلية. اختر الفصول واللهجة والصوت من داخل اختبار السمع.</p><p class="source">المصدر هو جداول دليل المساق، وصفحات النطق والمعجم المصغّر في كتاب <bdi>Medical Terminology: A Short Course</bdi>، الطبعة الثامنة. أرقام الكتاب بحسب عارض PDF. التسجيلات البريطانية والأمريكية مولّدة باستخدام Kokoro. قد تختلف بعض الألفاظ والاختصارات. تُعرض التهجئة المساعدة عند غياب لفظ مطابق في الكتاب.</p>');
 $('share').onclick=async()=>{
  const url=location.protocol.startsWith('http')?location.origin+location.pathname.replace(/index[.]html$/,''):'';
  if(!url)return toast('افتح الموقع من رابطه المنشور في المتصفح');
  try{if(navigator.share){await navigator.share({title:'مِسمَع',url});return}await navigator.clipboard.writeText(url);toast('نُسخ رابط المعجم')}catch(e){if(e.name!=='AbortError')dialog('مشاركة المعجم','<p dir="ltr" style="overflow-wrap:anywhere">'+safe(url)+'</p>')}
 };
 function shuffle(arr){let a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-let batch=[],pool=[],qi=0,score=0,miss=[];
-function begin(selected,order,again){
- pool=selected;batch=order;qi=0;score=0;miss=[];question()
-}
-function question(){
- if(qi>=batch.length){
- dialog('نتيجة اختبار السمع','<h2 style="text-align:center;padding:20px"><bdi>'+score+' / '+batch.length+'</bdi></h2><p>'+(miss.length?'اضغط على مصطلح لمراجعة نطقه.':'ميّزت جميع الكلمات بدقّة.')+'</p><div class="quizopts">'+miss.map(i=>'<button class="btn outline" lang="en" data-rev="'+i+'">'+icon('volume')+words[i].t+'</button>').join('')+'</div><button class="btn solid next" id="new">اختبار جديد</button>');
- $('new').onclick=again;document.querySelectorAll('[data-rev]').forEach(e=>e.onclick=()=>listen(+e.dataset.rev));return
- }
- const id=batch[qi],x=words[id],options=shuffle([id,...shuffle(pool.filter(v=>v!==id)).sort((a,b)=>Number(words[b].t.slice(0,2)===x.t.slice(0,2))-Number(words[a].t.slice(0,2)===x.t.slice(0,2))).slice(0,3)]);
- dialog('اختبر سمعك · '+(qi+1)+' من '+batch.length,'<p>ما المصطلح الذي سمعته؟</p><div class="center"><button class="play qmain" id="quizplay" aria-label="سماع الكلمة">'+icon('volume')+'</button></div><div class="quizopts">'+options.map(i=>'<button class="btn outline" lang="en" data-ans="'+i+'">'+safe(words[i].t)+'</button>').join('')+'</div><div id="result" role="status"></div><button hidden class="btn solid next" id="next">'+(qi+1<batch.length?'السؤال التالي':'عرض النتيجة')+'</button>');
- $('quizplay').onclick=()=>active===id?stop():listen(id);$('next').onclick=()=>{qi++;question()};
- const opts=document.querySelectorAll('[data-ans]');
- opts.forEach(btn=>btn.onclick=()=>{
- let yes=+btn.dataset.ans===id;if(yes)score++;else{miss.push(id);btn.classList.add('wrong')}
- opts.forEach(v=>{v.disabled=true;if(+v.dataset.ans===id)v.classList.add('right')});
- $('result').innerHTML='<strong>'+(yes?'صحيح':'الإجابة الصحيحة هي')+' <bdi>'+safe(x.t)+'</bdi></strong> · '+safe(x.a);$('next').hidden=false
- });listen(id)
-}
-
 refresh();show(0);
 
 (()=>{
@@ -482,13 +463,75 @@ function wire(img,k,change){
  })
 }
 function systemPick(){return picker(true,ag)}
-let ear=0;
+let ear=0,earVoice=preferred,earRun,practiceEar=false,earCache={};
+const earKey=()=>'mismaa.listen.v1.'+ear+'.'+earVoice;
+function savedEar(){
+ try{
+ const s=earCache[earKey()]||JSON.parse(localStorage.getItem(earKey()));
+ const valid=groups[ear];
+ if(s&&s.order.length===valid.length&&new Set(s.order).size===valid.length&&s.order.every(i=>valid.includes(i))&&Array.isArray(s.answers)&&s.answers.length<=valid.length&&s.answers.every(i=>valid.includes(i)))return s
+ }catch{}
+ return null
+}
+function saveEar(){
+ if(practiceEar)return;
+ earCache[earKey()]=earRun;
+ try{localStorage.setItem(earKey(),JSON.stringify(earRun))}catch{warn=true}
+}
 function earSetup(){
- const n=Math.max(5,ear===0?optionsFor(false).length:members(ear).length);
- openPage('اختبر سمعك',picker(false,ear)+action('listenShort','جولة قصيرة · '+n+' كلمات',true)+action('listenAll','اختبرني في كل الكلمات المحددة')+action('listenBack','قائمة الاختبارات'));
+ const s=savedEar(),n=s?.answers.length||0,total=groups[ear].length;
+ const voices='<label for="earVoice">اللهجة والصوت</label><select id="earVoice">'+Object.entries(voiceLabels).map(([v,name])=>'<option value="'+v+'" '+(earVoice===v?'selected':'')+'>'+name+'</option>').join('')+'</select>';
+ openPage('اختبار السمع',picker(false,ear)+voices+stats(s||{answers:[],order:groups[ear]})+
+ action('earGo',n===total?'عرض النتيجة':n?'متابعة الاختبار':'ابدأ الاختبار الكامل',true)+
+ (n&&missed(s).length?action('earReview','مراجعة الأخطاء ('+missed(s).length+')'):'')+
+ (n?action('earReset','البدء من جديد'):'')+
+ action('earQuick','تدريب قصير · '+Math.max(5,ear===0?6:members(ear).length)+' كلمات')+
+ '<p class="source">'+(warn?'الحفظ مؤقت في هذه الجلسة.':'يُحفظ تقدّم الاختبار الكامل لكل مجموعة فصول وصوت على هذا المتصفح. التدريب القصير لا يغيّر النتيجة.')+'</p>'+action('earMenu','قائمة الاختبارات'));
  wire(false,ear,k=>{ear=k;earSetup()});
- const go=count=>begin(groups[ear],mixed(false,ear).slice(0,count),earSetup);
- bind('listenShort',()=>go(n));bind('listenAll',()=>go(groups[ear].length));bind('listenBack',menu)
+ $('earVoice').onchange=e=>{earVoice=e.target.value;if(earVoice==='m'||earVoice==='f')preloadAudio();earSetup()};
+ const start=()=>startEar(mixed(false,ear),false);
+ bind('earGo',()=>{if(!s)return start();earRun=s;practiceEar=false;earAsk()});
+ bind('earQuick',()=>startEar(mixed(false,ear).slice(0,Math.max(5,ear===0?6:members(ear).length)),true));
+ bind('earReview',()=>{earRun=s;practiceEar=false;earErrors()});
+ bind('earReset',()=>{openPage('إعادة اختبار السمع','<p>ستُستبدل نتيجة هذه الفصول والصوت المحدّد فقط.</p>'+action('earYes','ابدأ من جديد',true)+action('earNo','إلغاء'));bind('earYes',start);bind('earNo',earSetup)});
+ bind('earMenu',menu)
+}
+function startEar(order,practice){
+ earRun={order,answers:[]};practiceEar=practice;saveEar();earAsk()
+}
+function earHeading(){
+ return '<p class="source">'+names[ear]+' · '+voiceLabels[earVoice]+'</p>'
+}
+function earErrors(){
+ const bad=missed(earRun);
+ openPage('مراجعة أخطاء السمع',earHeading()+action('earRetry','اختبرني في الأخطاء فقط',true)+action('earResume','العودة إلى الاختبار')+bad.map(k=>{
+ const i=earRun.order[k];
+ return '<article><div class="bad">اختيارك · <bdi>'+safe(words[earRun.answers[k]].t)+'</bdi></div><button class="btn outline" data-hear-error="'+i+'">'+icon('volume')+' <bdi>'+safe(words[i].t)+'</bdi></button><p>'+safe(words[i].a)+'</p></article>'
+ }).join('')+action('earReturn','الفصول والصوت'));
+ $('dialogBody').querySelectorAll('[data-hear-error]').forEach(b=>b.onclick=()=>listen(+b.dataset.hearError,earVoice));
+ bind('earResume',earAsk);bind('earReturn',earSetup);bind('earRetry',()=>startEar(shuffle(bad.map(k=>earRun.order[k])),true))
+}
+function earAsk(){
+ const s=earRun,k=s.answers.length,n=s.order.length,errors=missed(s).length;
+ if(k===n){
+ openPage('نتيجة اختبار السمع',earHeading()+'<div class="prompt" dir="ltr">'+(n-errors)+' / '+n+'</div>'+stats(s)+(errors?action('earReview','مراجعة الأخطاء',true)+action('earRetry','اختبرني في الأخطاء فقط'):'<p>أحسنت، جميع إجاباتك صحيحة.</p>')+action('earAgain','البدء من جديد')+action('earReturn','الفصول والصوت'));
+ bind('earReview',earErrors);bind('earRetry',()=>startEar(shuffle(missed(s).map(j=>s.order[j])),true));bind('earAgain',()=>startEar(shuffle(s.order),practiceEar));bind('earReturn',earSetup);return
+ }
+ const id=s.order[k],x=words[id],options=shuffle([id,...shuffle(groups[ear].filter(v=>v!==id)).sort((a,b)=>Number(words[b].t.slice(0,2)===x.t.slice(0,2))-Number(words[a].t.slice(0,2)===x.t.slice(0,2))).slice(0,3)]);
+ openPage('اختبار السمع · '+(k+1)+' من '+n,earHeading()+'<div id="earStats">'+stats(s)+'</div><p>ما المصطلح الذي سمعته؟</p><div class="center"><button class="play qmain" id="quizplay" aria-label="إعادة سماع الكلمة">'+icon('volume')+'</button></div><div class="quizopts">'+options.map(i=>'<button class="btn outline" lang="en" dir="ltr" data-ans="'+i+'">'+safe(words[i].t)+'</button>').join('')+'</div><div id="result" role="status"></div><div id="earNext"></div>'+action('earReview','مراجعة الأخطاء ('+errors+')')+action('earReturn','الفصول والصوت'));
+ bind('quizplay',()=>listen(id,earVoice));bind('earReturn',earSetup);bind('earReview',earErrors);$('earReview').disabled=!errors;
+ const opts=$('dialogBody').querySelectorAll('[data-ans]');
+ opts.forEach(btn=>btn.onclick=()=>{
+ if(s.answers.length!==k)return;
+ const picked=+btn.dataset.ans,yes=picked===id;
+ s.answers.push(picked);saveEar();$('earStats').innerHTML=stats(s);
+ if(!yes)btn.classList.add('wrong');
+ opts.forEach(v=>{v.disabled=true;if(+v.dataset.ans===id)v.classList.add('right')});
+ $('result').innerHTML='<strong>'+(yes?'صحيح':'الإجابة الصحيحة هي')+' <bdi>'+safe(x.t)+'</bdi></strong> · '+safe(x.a);
+ $('earNext').innerHTML=action('earNextBtn',k+1<n?'السؤال التالي':'عرض النتيجة',true);bind('earNextBtn',earAsk);
+ $('earReview').disabled=!missed(s).length;$('earReview').textContent='مراجعة الأخطاء ('+missed(s).length+')'
+ });
+ listen(id,earVoice)
 }
 function restartA(back){
  openPage('بدء الاختبار من جديد','<p>سيُمسح تقدّمك في هذا الاختبار للصور المحددة فقط.</p>'+action('aYes','ابدأ من جديد',true)+action('aNo','إلغاء'));
@@ -667,8 +710,8 @@ function resultsA(){
 }
 
 function menu(){
- openPage('الاختبارات','<p>اختر المهارة التي تريد مراجعتها.</p><button class="pick" id="mqAtlas"><strong>تعيين الأجزاء على الصور</strong><span>اختر صورة واحدة أو عدة صور وحدّد موضع كل جزء على الرسم.</span></button><button class="pick" id="mqMC"><strong>الصور · اختيار من متعدد</strong><span>رقم واحد على الرسم وأربعة أسماء بالإنجليزية.</span></button><button class="pick" id="mqWrite"><strong>الصور · كتابة الأسماء</strong><span>اكتب اسم كل جزء مرقّم ثم أعد المحاولة في أخطائك فقط.</span></button><button class="pick" id="mqMean"><strong>اختبار المعاني</strong><span>اختر فصلًا أو أكثر ثم طابق المصطلح مع معناه بالإنجليزية.</span></button><button class="pick" id="mqEar"><strong>اختبر سمعك</strong><span>استمع إلى الكلمات وحدّد المصطلح من الخيارات.</span></button>');
- bind('mqAtlas',()=>setAtlas('locate'));bind('mqMC',()=>setAtlas('mc'));bind('mqWrite',()=>setAtlas('write'));bind('mqMean',setup);bind('mqEar',earSetup)
+ openPage('الاختبارات','<p>اختر المهارة التي تريد مراجعتها.</p><button class="pick" id="mqAtlas"><strong>تعيين الأجزاء على الصور</strong><span>اختر صورة واحدة أو عدة صور وحدّد موضع كل جزء على الرسم.</span></button><button class="pick" id="mqMC"><strong>الصور · اختيار من متعدد</strong><span>رقم واحد على الرسم وأربعة أسماء بالإنجليزية.</span></button><button class="pick" id="mqWrite"><strong>الصور · كتابة الأسماء</strong><span>اكتب اسم كل جزء مرقّم ثم أعد المحاولة في أخطائك فقط.</span></button><button class="pick" id="mqMean"><strong>اختبار المعاني</strong><span>اختر فصلًا أو أكثر ثم طابق المصطلح مع معناه بالإنجليزية.</span></button><button class="pick" id="mqEar"><strong>اختبر سمعك</strong><span>اختر الفصول واللهجة والصوت ثم حدّد المصطلح الذي تسمعه.</span></button>');
+ bind('mqAtlas',()=>setAtlas('locate'));bind('mqMC',()=>setAtlas('mc'));bind('mqWrite',()=>setAtlas('write'));bind('mqMean',setup);bind('mqEar',()=>{earVoice=preferred;earSetup()})
 }
 $('quiz').onclick=menu;
 function setup(){
