@@ -1,50 +1,45 @@
-name: Render British dictionary audio
+name: Add verified dictionary MP3s
 on:
   push:
     paths: ['.github/workflows/render-uk.yml']
 permissions:
-  contents: read
+  actions: read
+  contents: write
 jobs:
-  render:
+  publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - run: |
-          pip install kokoro-onnx==0.4.9 lameenc
-          for file in kokoro-v1.0.onnx voices-v1.0.bin; do
-            curl -fsSL --retry 3 "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$file" -o "$file"
-          done
-      - shell: python
-        run: |
-          from kokoro_onnx import Kokoro
-          import json,numpy as np,lameenc,pathlib
-          terms=json.JSONDecoder().raw_decode(open('index.html').read().split('const words=')[1])[0]
-          model=Kokoro('kokoro-v1.0.onnx','voices-v1.0.bin')
-          path=pathlib.Path('gb')
-          path.mkdir()
-          for i,w in enumerate(terms):
-              t=w['t']
-              if i>=405 and t not in ['AIDS','SARS','C-section','CT scan','NICU','GERD']:
-                  t=' '.join(t.upper())
-              y,hz=model.create(t+'.',voice='bf_emma',speed=0.93,lang='en-gb')
-              peak=np.abs(y).max()
-              assert peak>0.01 and .2<len(y)/hz<10,(i,t,peak)
-              enc=lameenc.Encoder()
-              enc.set_bit_rate(64)
-              enc.set_in_sample_rate(hz)
-              enc.set_channels(1)
-              enc.set_quality(2)
-              data=enc.encode((y*29000/peak).astype('<i2').tobytes())+enc.flush()
-              (path/f'{i}.mp3').write_bytes(data)
-              if i%25==0: print(i,t,flush=True)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: british-audio
           path: gb
-          retention-days: 1
+          github-token: ${{ github.token }}
+          run-id: 51291464497
+      - run: |
+          pip install miniaudio
+          python - <<'PY'
+          import miniaudio, pathlib, math
+          assert len(list(pathlib.Path('gb').iterdir()))==480
+          rms=[]
+          for i in range(480):
+              p=pathlib.Path(f'gb/{i}.mp3')
+              assert p.is_file() and not p.is_symlink()
+              y=miniaudio.decode_file(str(p),nchannels=1,sample_rate=24000).samples
+              level=math.sqrt(sum(x*x for x in y)/len(y))
+              assert 4800<len(y)<250000 and level>100 and max(map(abs,y))>5000,(i,level)
+              rms.append(level)
+          print('Verified 480 decoded clips. Minimum RMS:', min(rms))
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- gb/*.mp3
+          git commit -m "Include 480 validated British English dictionary recordings"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git push origin HEAD:main
